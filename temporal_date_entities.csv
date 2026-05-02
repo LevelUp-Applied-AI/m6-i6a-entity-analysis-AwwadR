@@ -1,0 +1,186 @@
+text_id,entity_text,normalized_date,category
+1,March 2023,2023-03,policy
+1,2030,2030,policy
+2,2030,2030,policy
+3,June 2024,2024-06,policy
+4,2022,2022,policy
+4,2030,2030,policy
+5,June 2024,2024-06,policy
+5,February 2025,2025-02,policy
+6,October 2023,2023-10,policy
+6,January 2026,2026-01,policy
+7,September 2023,2023-09,policy
+8,2022,2022,policy
+9,October 2023,2023-10,policy
+10,November 2023,2023-11,policy
+11,2023,2023,science
+11,1850-1900,1900,science
+11,mid-2023,2023,science
+11,July 2023,2023-07,science
+12,January 2024,2024-01,science
+12,between 2006 and 2022,2006,science
+12,2010,2010,science
+13,September 2023,2023-09,science
+14,March 2024,2024-03,science
+15,1950,1950,science
+16,May 2024,2024-05,science
+16,1958,1958,science
+17,2000-2009,2000,science
+17,2010-2019,2010,science
+18,2023,2023,science
+18,1993,1993,science
+19,2022,2022,science
+20,September 2023,2023-09,science
+21,September 2023,2023-09,science
+23,1960,1960,impact
+24,the summer of 2023,2023,impact
+25,2023,2023,impact
+26,September 2023,2023-09,impact
+28,2000,2000,impact
+28,March 2024,2024-03,impact
+29,2023,2023,impact
+29,1970,1970,impact
+29,2018-2022,2018,impact
+30,1961,1961,impact
+31,"October 25, 2023",2023-10,impact
+32,2023,2023,impact
+33,1990,1990,impact
+33,October 2023,2023-10,impact
+34,1970,1970,impact
+35,2013,2013,adaptation
+36,January 2024,2024-01,adaptation
+36,2030,2030,adaptation
+36,2023,2023,adaptation
+37,2025,2025,adaptation
+38,2023,2023,adaptation
+38,2021,2021,adaptation
+39,2019,2019,adaptation
+40,2020,2020,adaptation
+41,1972,1972,adaptation
+42,2024,2024,adaptation
+43,2021,2021,adaptation
+43,2030,2030,adaptation
+44,2025,2025,adaptation
+45,2023,2023,adaptation
+45,2050,2050,adaptation
+45,2025,2025,adaptation
+46,2030,2030,adaptation
+46,2024,2024,adaptation
+47,2030,2030,policy
+47,2005,2005,policy
+47,November 2021,2021-11,policy
+47,2070,2070,policy
+49,August 2023,2023-08,policy
+49,2022,2022,policy
+50,2050,2050,policy
+50,2021,2021,policy
+50,2030,2030,policy
+50,2022,2022,policy
+51,2030,2030,policy
+52,January 2019,2019-01,policy
+52,2047,2047,policy
+53,December 2023,2023-12,policy
+54,February 2024,2024-02,science
+54,2050,2050,science
+55,2023,2023,science
+55,2022,2022,science
+56,2023,2023,science
+56,March 2024,2024-03,science
+57,February 2024,2024-02,science
+57,1981-2010,1981,science
+58,2023 summer,2023,science
+58,July 2023,2023-07,science
+59,September 2022,2022-09,impact
+60,2023,2023,impact
+61,between 2030,2030,impact
+61,2050,2050,impact
+61,between 2000 and 2022,2000,impact
+62,2020-2023,2020,impact
+62,late 2023,2023,impact
+63,the 2023 summer,2023,impact
+64,2023,2023,impact
+65,2030,2030,adaptation
+66,2007,2007,adaptation
+66,2024,2024,adaptation
+66,January 2021,2021-01,adaptation
+67,1972,1972,adaptation
+68,2023,2023,adaptation
+68,2027,2027,adaptation
+71,2023,2023,policy
+71,2030,2030,policy
+71,2035,2035,policy
+71,2019,2019,policy
+72,2024,2024,adaptation
+73,2030,2030,impact
+74,"September 21, 2023",2023-09,science
+74,1979,1979,science
+74,approximately 2066,2066,science
+75,2050,2050,adaptation
+76,1970,1970,science
+76,1982,1982,science
+77,October 2023,2023-10,policy
+77,2030,2030,policy
+77,2030,2030,policy
+78,2017,2017,adaptation
+123,2023,2023,science
+123,2030,2030,science
+124,July 2023,2023-07,policy
+124,2050,2050,policy
+124,2030,2030,policy
+124,2040,2040,policy
+124,2008,2008,policy
+126,2023,2023,impact
+127,2023-2040,2023,adaptation
+128,2030,2030,policy
+129,1960,1960,science
+129,1900,1900,science
+129,2050,2050,science
+130,2019-2030,2019,policy
+131,2006,2006,science
+131,1980,1980,science
+132,2023,2023,policy
+132,2030,2030,policy
+133,1990,1990,science
+134,2025,2025,adaptation
+134,2024,2024,adaptation
+137,between 2020 and 2030,2020,adaptation
+138,between 2012 and 2022,2012,science
+140,2030,2030,adaptation
+142,2030,2030,science
+143,December 2023,2023-12,policy
+143,2025,2025,policy
+147,2023,2023,science
+147,1900,1900,science
+148,2026,2026,adaptation
+151,March 2024,2024-03,policy
+157,1970,1970,impact
+158,March 2024,2024-03,adaptation
+158,the 2024 winter season,2024,adaptation
+160,2024,2024,science
+161,2022,2022,policy
+161,2021,2021,policy
+162,1920,1920,impact
+164,the end of 2023,2023,policy
+164,2023,2023,policy
+167,2024 heatwave season,2024,impact
+168,2050,2050,adaptation
+173,2023,2023,adaptation
+173,2010,2010,adaptation
+177,2030,2030,impact
+177,June 2024,2024-06,impact
+179,2063,2063,adaptation
+179,2018,2018,adaptation
+182,2009,2009,impact
+182,2040,2040,impact
+183,2050,2050,adaptation
+185,2030,2030,adaptation
+187,2024,2024,adaptation
+187,2030,2030,adaptation
+190,2020,2020,policy
+190,2030,2030,policy
+190,2050,2050,policy
+192,2024,2024,impact
+193,between 2015 and 2023,2015,science
+200,2023,2023,policy
+200,2021-2022,2021,policy
+200,2030,2030,policy
