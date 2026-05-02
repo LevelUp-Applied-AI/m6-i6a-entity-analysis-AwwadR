@@ -11,7 +11,7 @@ Run: python entity_analysis.py
 import unicodedata
 from itertools import combinations
 from collections import Counter
-
+import networkx as nx
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -247,7 +247,7 @@ def generate_report(stats, co_occurrence):
     report.append("Entity Analysis Report")
     report.append("=" * 30)
 
-    report.append("\nEntity Conuts by Type:")
+    report.append("\nEntity Counts by Type:")
     for label, count in label_counts.items():
         report.append(f"- {label}: {count}")
     
@@ -274,6 +274,269 @@ def generate_report(stats, co_occurrence):
     )
     
     return "\n".join(report)
+
+def clean_entity_text(entity_text):
+    """
+    Clean entity text for graph nodes.
+    """
+    if pd.isna(entity_text):
+        return ""
+    
+    return str(entity_text).strip()
+
+def extract_sentence_level_relationships(df, nlp):
+    """
+    Extract entity relationships at the sentence level.
+
+    If two entities appear in the same sentence, they are considered strongly related.
+
+    Returns:
+        DataFrame with entity_1, entity_2, weight, relationship_level.
+    """
+    english_df = df[df["language"] == "en"].copy()
+    edge_counter = Counter()
+
+    for _, row in english_df.iterrows():
+        text = row["text"]
+
+        if pd.isna(text):
+            continue
+
+        doc = nlp(str(text))
+
+        for sent in doc.sents:
+            sent_entities = []
+
+            for ent in sent.ents:
+                entity_text = clean_entity_text(ent.text)
+
+                if entity_text:
+                    sent_entities.append(entity_text)
+            
+            unique_entities = sorted(set(sent_entities))
+
+            for entity_1, entity_2 in combinations(unique_entities, 2):
+                edge_counter[(entity_1, entity_2)] += 1
+    
+    sentence_edges = pd.DataFrame([
+        {"entity_1": pair[0], "entity_2": pair[1], "weight": count * 2, "relationship_level": "sentence"}
+        for pair, count in edge_counter.items()
+    ])
+
+    if sentence_edges.empty:
+        return pd.DataFrame(columns=[
+            "entity_1", "entity_2", "weight", "relationship_level"
+        ])
+    
+    return sentence_edges.sort_values("weight", ascending=False)
+
+def extract_document_level_relationships(entity_df):
+    """
+    Extract entity relationships at the document/article level.
+
+    If two entities appear in the same article, they are considered weakly related.
+
+    Returns:
+        DataFrame with entity_1, entity_2, weight, relationship_level.
+    """
+    edge_counter = Counter()
+
+    for text_id, group in entity_df.groupby("text_id"):
+        unique_entities = sorted(
+            set(group["entity_text"].dropna().apply(clean_entity_text))
+        )
+        
+        unique_entities = [entity for entity in unique_entities if entity]
+
+        for entity_1, entity_2 in combinations(unique_entities, 2):
+            edge_counter[(entity_1, entity_2)] += 1
+    
+    document_edges = pd.DataFrame(
+        [
+            {
+                "entity_1": pair[0],
+                "entity_2": pair[1],
+                "weight": count,
+                "relationship_level": "document"
+            }
+            for pair, count in edge_counter.items()
+        ]
+    )
+
+    if document_edges.empty:
+        return pd.DataFrame(
+            columns=["entity_1", "entity_2", "weight", "relationship_level"]
+        )
+
+    return document_edges.sort_values("weight", ascending=False)
+
+def build_entity_relationship_edges(entity_df, corpus, nlp):
+    """
+    Build combined entity relationship edge list using sentence-level
+    and document-level co-occurrence.
+
+    Returns:
+        DataFrame with entity_1, entity_2, weight, relationship_level.
+    """
+    sentence_edges = extract_sentence_level_relationships(corpus, nlp)
+    document_edges = extract_document_level_relationships(entity_df)
+
+    all_edges = pd.concat([sentence_edges, document_edges], ignore_index=True)
+
+    if all_edges.empty:
+        return pd.DataFrame(
+            columns=["entity_1", "entity_2", "weight", "relationship_level"]
+        )
+
+    all_edges = all_edges.sort_values("weight", ascending=False)
+
+    return all_edges
+
+def build_adjacency_matrix(edge_df):
+    """
+    Build an adjacency matrix from the edge list.
+
+    Rows and columns are entities.
+    Cell values are relationship weights.
+    """
+    if edge_df.empty:
+        return pd.DataFrame()
+
+    combined_edges = (
+        edge_df
+        .groupby(["entity_1", "entity_2"])["weight"]
+        .sum()
+        .reset_index()
+    )
+
+    graph = nx.Graph()
+
+    for _, row in combined_edges.iterrows():
+        graph.add_edge(
+            row["entity_1"],
+            row["entity_2"],
+            weight=row["weight"]
+        )
+
+    adjacency_df = nx.to_pandas_adjacency(graph, weight="weight")
+
+    return adjacency_df
+
+def visualize_entity_relationship_graph(
+    edge_df,
+    output_path="entity_relationship_graph.png",
+    top_n=30
+):
+    """
+    Visualize the top entity relationships as a network graph.
+
+    Edge thickness is proportional to relationship weight.
+    """
+    if edge_df.empty:
+        print("No entity relationships to visualize.")
+        return
+
+    top_edges = edge_df.sort_values("weight", ascending=False).head(top_n)
+
+    graph = nx.Graph()
+
+    for _, row in top_edges.iterrows():
+        graph.add_edge(
+            row["entity_1"],
+            row["entity_2"],
+            weight=row["weight"],
+            relationship_level=row["relationship_level"]
+        )
+
+    plt.figure(figsize=(14, 10))
+
+    pos = nx.spring_layout(graph, seed=42, k=0.8)
+
+    weights = [
+        graph[u][v]["weight"]
+        for u, v in graph.edges()
+    ]
+
+    max_weight = max(weights) if weights else 1
+
+    edge_widths = [
+        1 + (weight / max_weight) * 5
+        for weight in weights
+    ]
+
+    nx.draw_networkx_nodes(
+        graph,
+        pos,
+        node_size=1200,
+        alpha=0.9
+    )
+
+    nx.draw_networkx_edges(
+        graph,
+        pos,
+        width=edge_widths,
+        alpha=0.6
+    )
+
+    nx.draw_networkx_labels(
+        graph,
+        pos,
+        font_size=9
+    )
+
+    edge_labels = {
+        (u, v): graph[u][v]["weight"]
+        for u, v in graph.edges()
+    }
+
+    nx.draw_networkx_edge_labels(
+        graph,
+        pos,
+        edge_labels=edge_labels,
+        font_size=8
+    )
+
+    plt.title("Top 30 Entity Relationship Graph")
+    plt.axis("off")
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close()
+
+    print(f"Entity relationship graph saved to {output_path}")
+
+def generate_relationship_analysis(edge_df):
+    """
+    Generate a short analysis paragraph for the entity relationship graph.
+    """
+    if edge_df.empty:
+        return "No entity relationships were found in the corpus."
+
+    top_edges = edge_df.sort_values("weight", ascending=False).head(5)
+
+    top_edges_text = ", ".join(
+        [
+            f"{row['entity_1']} + {row['entity_2']} "
+            f"({row['relationship_level']}, weight={row['weight']})"
+            for _, row in top_edges.iterrows()
+        ]
+    )
+
+    sentence_count = len(edge_df[edge_df["relationship_level"] == "sentence"])
+    document_count = len(edge_df[edge_df["relationship_level"] == "document"])
+
+    analysis = (
+        f"The entity relationship graph shows how named entities are connected "
+        f"through sentence-level and document-level co-occurrence. The pipeline "
+        f"found {sentence_count} sentence-level relationships and {document_count} "
+        f"document-level relationships. Sentence-level relationships are weighted "
+        f"more strongly because entities appearing in the same sentence are more "
+        f"likely to be directly related. The strongest relationships included "
+        f"{top_edges_text}. These connections help reveal which organizations, "
+        f"locations, dates, and climate-related actors are commonly discussed "
+        f"together in the corpus."
+    )
+
+    return analysis
 
 
 if __name__ == "__main__":
@@ -311,3 +574,50 @@ if __name__ == "__main__":
                     if report is not None:
                         print(f"\n{'='*50}")
                         print(report)
+                    
+                    # Tier 2: Entity Relationship Graph
+                    print(f"\n{'='*50}")
+                    print("Tier 2: Entity Relationship Graph")
+
+                    relationship_edges = build_entity_relationship_edges(
+                        entities,
+                        corpus,
+                        nlp
+                    )
+
+                    print("\nTop entity relationships:")
+                    print(relationship_edges.head(30))
+
+                    adjacency_matrix = build_adjacency_matrix(relationship_edges)
+
+                    relationship_edges.to_csv(
+                        "entity_relationship_edges.csv",
+                        index=False
+                    )
+
+                    adjacency_matrix.to_csv(
+                        "entity_relationship_adjacency.csv"
+                    )
+
+                    visualize_entity_relationship_graph(
+                        relationship_edges,
+                        output_path="entity_relationship_graph.png",
+                        top_n=30
+                    )
+
+                    relationship_analysis = generate_relationship_analysis(
+                        relationship_edges
+                    )
+
+                    with open("relationship_analysis.md", "w", encoding="utf-8") as f:
+                        f.write("# Tier 2 Entity Relationship Graph Analysis\n\n")
+                        f.write(relationship_analysis)
+
+                    print("\nRelationship analysis:")
+                    print(relationship_analysis)
+
+                    print("\nSaved relationship outputs:")
+                    print("- entity_relationship_edges.csv")
+                    print("- entity_relationship_adjacency.csv")
+                    print("- entity_relationship_graph.png")
+                    print("- relationship_analysis.md")
