@@ -7,7 +7,8 @@ computes statistics, and produces visualizations.
 
 Run: python entity_analysis.py
 """
-
+import os
+import re
 import unicodedata
 from itertools import combinations
 from collections import Counter
@@ -16,7 +17,6 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import spacy
-
 
 def load_corpus(filepath="data/climate_articles.csv"):
     """Load the climate articles dataset.
@@ -247,7 +247,7 @@ def generate_report(stats, co_occurrence):
     report.append("Entity Analysis Report")
     report.append("=" * 30)
 
-    report.append("\nEntity Conuts by Type:")
+    report.append("\nEntity Counts by Type:")
     for label, count in label_counts.items():
         report.append(f"- {label}: {count}")
     
@@ -274,6 +274,203 @@ def generate_report(stats, co_occurrence):
     )
     
     return "\n".join(report)
+
+# Tier 1 functions go here
+def normalize_date_entity(date_text):
+    """
+    Normalize DATE entity text into a standard year or year-month format.
+
+    Examples:
+    "2023" -> "2023"
+    "March 2024" -> "2024-03"
+    "20 March 2024" -> "2024-03"
+    "2050" -> "2050"
+
+    If no clear year is found, return None.
+    """
+    if pd.isna(date_text):
+        return None
+    
+    text = str(date_text).strip()
+
+    month_map = {
+        "january": "01",
+        "february": "02",
+        "march": "03",
+        "april": "04",
+        "may": "05",
+        "june": "06",
+        "july": "07",
+        "august": "08",
+        "september": "09",
+        "october": "10",
+        "november": "11",
+        "december": "12",
+        "jan": "01",
+        "feb": "02",
+        "mar": "03",
+        "apr": "04",
+        "jun": "06",
+        "jul": "07",
+        "aug": "08",
+        "sep": "09",
+        "sept": "09",
+        "oct": "10",
+        "nov": "11",
+        "dec": "12",
+    }
+    # Find a 4-digit year like 2023, 2030, 2050
+    year_match = re.search(r"\b(19|20)\d{2}\b", text)
+    if not year_match:
+        return None
+    
+    year = year_match.group(0)
+
+    # Try to find a month name
+    lower_text = text.lower()
+    for month_name, month_num in month_map.items():
+        if re.search(rf"\b{month_name}\b", lower_text):
+            return f"{year}-{month_num}"
+    
+    # If no month found, return just the year
+    return year
+
+def extract_temporal_entities(entity_df, articles_df):
+    """
+    Extract DATE entities and normalize them into year or year-month.
+
+    Returns:
+        DataFrame with text_id, normalized_date, category.
+    """
+    date_entities = entity_df[entity_df["entity_label"] == "DATE"].copy()
+
+    if date_entities.empty:
+        return pd.DataFrame(columns=["text_id", "entity_text", "normalized_date", "category"])
+    
+    date_entities["normalized_date"] = date_entities["entity_text"].apply(normalize_date_entity)
+
+    # Keep only DATE entities that could be normalized
+    date_entities = date_entities.dropna(subset=["normalized_date"])
+
+    # Attach articale category
+    temporal_df = date_entities.merge(
+        articles_df[["id", "category"]],
+        left_on="text_id",
+        right_on="id",
+        how="left"
+    )
+
+    temporal_df = temporal_df[["text_id", "entity_text", "normalized_date", "category"]]
+
+    return temporal_df
+
+def analyze_entity_trends_over_time(entity_df, temporal_df):
+    """
+    Connect normalized DATE entities to other entities in the same article.
+    
+    This estimates which entities are mentioned around each year/year-month.
+    """
+    if temporal_df.empty or entity_df.empty:
+        return pd.DataFrame(columns=["normalized_date", "entity_text", "entity_label", "count"])
+    
+    # Remove DATE entities from trend analysis because DATE is the timeline itself
+    non_date_entities = entity_df[entity_df["entity_label"] != "DATE"].copy()
+
+    # Join non-date entities with normalized dates from the same articale
+    trend_df = non_date_entities.merge(
+        temporal_df[["text_id", "normalized_date"]], on="text_id", how="inner"
+    )
+
+    trend_counts = (trend_df.groupby(
+        ["normalized_date", "entity_text", "entity_label"]
+    ).size().reset_index(name="count").sort_values(["normalized_date", "count"], ascending=[True, False]))
+
+    return trend_counts
+
+def visualize_temporal_trends(trend_counts, output_path="temporal_entity_trends.png"):
+    """
+    Create a line chart showing the frequency trends for top entities over time.
+    """
+    if trend_counts.empty:
+        print("No temporal trends to visualize.")
+        return
+    
+    # Use only year-level dates to keep the chart readable
+    yearly_trends = trend_counts[trend_counts["normalized_date"].str.match(r"^\d{4}$", na=False)].copy()
+
+    if yearly_trends.empty:
+        print("No yearly temporal trends to visualize.")
+        return
+    
+    # Focus on meaningful entity labels
+    focus_labels = ["ORG", "GPE", "LOC", "PERSON", "PER"]
+    yearly_trends = yearly_trends[yearly_trends["entity_label"].isin(focus_labels)]
+
+    if yearly_trends.empty:
+        print("No ORG/GPE/LOC/PERSON temporal trends to visualize.")
+        return
+    
+    # Pick top 5 entities overall
+    top_entities = (yearly_trends.groupby("entity_text")["count"].sum().sort_values(ascending=False).head(5).index.tolist())
+
+    plot_df = yearly_trends[yearly_trends["entity_text"].isin(top_entities)]
+
+    pivot_df = (plot_df.pivot_table(index="normalized_date", columns="entity_text", values="count", aggfunc="sum", fill_value=0).sort_index())
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+
+    for entity in pivot_df.columns:
+        ax.plot(pivot_df.index, pivot_df[entity], marker="o", label=entity)
+
+    ax.set_title("Temporal Entity Trends by Year")
+    ax.set_xlabel("Year")
+    ax.set_ylabel("Entity Mentions")
+    ax.legend(title="Entity")
+    ax.tick_params(axis="x", rotation=45)
+
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    print(f"Temporal trend visualization saved to {output_path}")
+
+def generate_temporal_analysis(temporal_df, trend_counts):
+    """
+    Generate a short paragraph explaining temporal entity patterns.
+    """
+    if temporal_df.empty or trend_counts.empty:
+        return(
+            "No clear temporal entity patterns were found because the pipeline could "
+            "not normalize enough DATE entities into year or year-month format."
+        )
+    
+    top_dates = (
+        temporal_df["normalized_date"].value_counts().head(5).to_dict()
+    )
+
+    top_entities = (trend_counts.groupby(["entity_text", "entity_label"])["count"].sum().reset_index().sort_values("count", ascending=False).head(5))
+
+    top_entities_text = ", ".join([
+        f"{row['entity_text']} ({row['entity_label']}: {row['count']})"
+        for _, row in top_entities.iterrows()
+        ])
+    top_dates_text = ", ".join([f"{date} ({count})" for date, count in top_dates.items()])
+
+    analysis = (
+        f"The temporal entity analysis shows that the most frequent normalized "
+        f"time references were {top_dates_text}. These dates suggest that the "
+        f"corpus often discusses climate topics through future targets, recent "
+        f"reporting years, and long-term planning timelines. When non-date entities "
+        f"were connected to these time references, the most frequent related entities "
+        f"were {top_entities_text}. This suggests that climate coverage in the corpus "
+        f"links time periods with major locations, organizations, and policy-related "
+        f"actors. In particular, years such as 2030 and 2050 are useful signals for "
+        f"tracking future climate targets, while recent years such as 2023 and 2024 "
+        f"help show how current climate discussion is connected to organizations and "
+        f"regions mentioned in the articles."
+    )
+
+    return analysis
 
 
 if __name__ == "__main__":
@@ -311,3 +508,43 @@ if __name__ == "__main__":
                     if report is not None:
                         print(f"\n{'='*50}")
                         print(report)
+
+                    # Tier 1: Temporal Entity Analysis
+                    print(f"\n{'='*50}")
+                    print("Tier 1: Temporal Entity Analysis")
+
+                    temporal_df = extract_temporal_entities(entities, corpus)
+                    print(f"Normalized DATE entities: {len(temporal_df)}")
+
+                    temporal_trends = analyze_entity_trends_over_time(
+                        entities,
+                        temporal_df
+                    )
+
+                    print("\nTop temporal trends:")
+                    print(temporal_trends.head(20))
+
+                    visualize_temporal_trends(
+                        temporal_trends,
+                        output_path="temporal_entity_trends.png"
+                    )
+
+                    temporal_analysis = generate_temporal_analysis(
+                        temporal_df,
+                        temporal_trends
+                    )
+
+                    with open("temporal_analysis.md", "w", encoding="utf-8") as f:
+                        f.write("# Tier 1 Temporal Entity Analysis\n\n")
+                        f.write(temporal_analysis)
+
+                    temporal_df.to_csv("temporal_date_entities.csv", index=False)
+                    temporal_trends.to_csv("temporal_entity_trends.csv", index=False)
+
+                    print("\nTemporal analysis:")
+                    print(temporal_analysis)
+                    print("\nSaved temporal outputs:")
+                    print("- temporal_date_entities.csv")
+                    print("- temporal_entity_trends.csv")
+                    print("- temporal_entity_trends.png")
+                    print("- temporal_analysis.md")
